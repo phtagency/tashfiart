@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f6f0">
+  <title>অ্যাডমিন ড্যাশবোর্ড · তাশফিয়ার শিল্পজগৎ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/api.js" defer></script><script src="/js/admin.js" defer></script>
+</head>
+<body class="admin-page">
+  <header class="site-header"><a class="wordmark" href="/">তাশফিয়ার <span>শিল্পজগৎ</span><i>✳</i></a><nav><a href="/">← গ্যালারিতে ফিরুন</a></nav></header>
+  <main class="admin-main">
+    <section class="login-card" id="login-panel"><p class="eyebrow">শুধু অ্যাডমিনের জন্য</p><h1>আবার <em>স্বাগতম।</em></h1><p>আপনার গ্যালারিতে প্রবেশ করতে লগইন করুন।</p><form id="login-form"><label>ইউজারনেম<input name="username" autocomplete="username" required></label><label>পাসওয়ার্ড<input name="password" type="password" autocomplete="current-password" required></label><p class="form-error" id="login-error" role="alert"></p><button class="button-primary" type="submit">লগইন করুন <span>→</span></button></form></section>
+    <section class="dashboard hidden" id="dashboard">
+      <div class="dashboard-heading"><div><p class="eyebrow">আপনার স্টুডিও</p><h1>গ্যালারি <em>ম্যানেজ করুন</em></h1></div><button id="logout-button" class="button-quiet">লগআউট ↗</button></div>
+      <div class="admin-tabs"><button class="admin-tab active" data-panel="artwork-panel">শিল্পকর্ম</button><button class="admin-tab" data-panel="profile-panel">প্রোফাইল</button></div>
+      <section id="artwork-panel" class="admin-panel"><div class="admin-subheading"><h2>আপনার শিল্পকর্ম</h2><span id="artwork-count"></span></div>
+        <form id="artwork-form" class="editor-form" enctype="multipart/form-data"><h3 id="artwork-form-title">নতুন কাজ যোগ করুন</h3><input type="hidden" name="id"><div class="form-grid"><label>শিরোনাম<input name="title" maxlength="120" required placeholder="যেমন: বসন্তের সকাল"></label><label>ক্যাটাগরি<input name="category" maxlength="40" placeholder="যেমন: জলরং"></label><label class="full-width">ছবির ফাইল <span class="field-hint">(সর্বোচ্চ ৮ এমবি · JPG, PNG, WEBP, GIF)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><span id="image-preview-wrap" class="image-preview-wrap hidden"><img id="image-preview" alt="ছবির প্রিভিউ"></span></label><label class="full-width">অথবা ছবির URL<input name="image_url" type="url" placeholder="https://..."></label><label class="full-width">ছবির গল্প<textarea name="description" rows="3" maxlength="1000" placeholder="এই ছবির পেছনের গল্প..."></textarea></label></div><p class="form-error" id="artwork-error" role="alert"></p><div class="form-actions"><button class="button-primary" type="submit" id="save-artwork">কাজ যোগ করুন <span>→</span></button><button class="button-quiet hidden" type="button" id="cancel-edit">বাতিল</button></div></form>
+        <div id="admin-artwork-list" class="admin-artwork-list"><p class="empty-state">শিল্পকর্ম আনা হচ্ছে…</p></div>
+      </section>
+      <section id="profile-panel" class="admin-panel hidden"><h2>শিল্পীর পরিচিতি</h2><form id="profile-form" class="editor-form"><label>নাম<input name="name" maxlength="100" required></label><label>অবস্থান<input name="location" maxlength="100"></label><label>পরিচিতি<textarea name="bio" rows="5" maxlength="1000" required></textarea></label><p class="form-error" id="profile-error" role="alert"></p><button class="button-primary" type="submit">পরিচিতি সংরক্ষণ করুন <span>→</span></button></form></section>
+    </section>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+  <footer><a class="wordmark" href="/">তাশফিয়ার <span>শিল্পজগৎ</span><i>✳</i></a><p>আপনার শিল্পজগৎ, আপনার নিয়ন্ত্রণে।</p></footer>
+</body>
+</html>

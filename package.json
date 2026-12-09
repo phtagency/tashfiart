@@ -1,0 +1,19 @@
+{
+  "name": "tashfiart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "তাশফিয়ার বাংলা আর্ট পোর্টফোলিও ও গ্যালারি",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}

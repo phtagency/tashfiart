@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f6f0">
+  <meta name="description" content="তাশফিয়ার শিল্পজগৎ—রং, রেখা আর গল্পে সাজানো একটি বাংলা আর্ট পোর্টফোলিও।">
+  <title>তাশফিয়ার শিল্পজগৎ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/gallery.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="/" aria-label="তাশফিয়ার শিল্পজগৎ, হোম">তাশফিয়ার <span>শিল্পজগৎ</span><i>✳</i></a>
+    <nav aria-label="প্রধান নেভিগেশন"><a href="#gallery">গ্যালারি</a><a href="#about">শিল্পীর কথা</a><a class="nav-admin" href="/admin.html">অ্যাডমিন ↗</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="hero-copy"><p class="eyebrow">রং · রেখা · অনুভূতি</p><h1>প্রতিটি ছবির<br>আছে <em>নিজস্ব গল্প।</em></h1><p class="hero-intro" id="hero-bio">আমার রঙিন ছোট্ট জগতে আপনাকে স্বাগতম।</p><a class="text-link" href="#gallery">শিল্পকর্ম ঘুরে দেখুন <span>↓</span></a></div>
+      <div class="hero-art" aria-label="রঙিন শিল্পকর্মের সাজানো কোলাজ"><div class="hero-frame frame-one"><img src="https://images.unsplash.com/photo-1541961017774-22349e4a1262?auto=format&fit=crop&w=800&q=85" alt="রঙিন বিমূর্ত শিল্পকর্ম"></div><div class="hero-frame frame-two"><img src="https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=600&q=85" alt="ক্যানভাসে আঁকা শিল্পকর্ম"></div><span class="hero-stamp">মন থেকে<br>ক্যানভাসে ✳</span></div>
+      <div class="hero-bottom"><span>একটু থামুন, একটু অনুভব করুন</span><span>ঢাকা, বাংলাদেশ · <span id="hero-name">তাশফিয়া</span></span></div>
+    </section>
+    <section class="gallery-section" id="gallery">
+      <div class="section-heading"><div><p class="eyebrow">আমার সংগ্রহ</p><h2>শিল্পের <em>আঙিনায়</em></h2></div><label class="search-box"><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="ছবি খুঁজুন..." aria-label="ছবি খুঁজুন"></label></div>
+      <div class="filter-row" id="category-filters" aria-label="ক্যাটাগরি অনুযায়ী বাছাই"><button class="filter-chip active" data-category="সব" aria-pressed="true">সব কাজ</button></div>
+      <div id="gallery-grid" class="gallery-grid" aria-live="polite"><p class="empty-state">শিল্পকর্মগুলো আনা হচ্ছে…</p></div>
+      <p class="gallery-note">ভালো লাগলে ❤️ দিয়ে পাশে থাকুন</p>
+    </section>
+    <section class="about-section" id="about"><div class="about-mark">ত</div><div><p class="eyebrow">শিল্পীর কথা</p><h2 id="about-name">তাশফিয়া</h2><p id="about-bio">রং, রেখা আর গল্পে সাজানো আমার ছোট্ট শিল্পজগতে স্বাগতম।</p><p class="about-location" id="about-location">বাংলাদেশ</p></div><span class="about-flower">✿</span></section>
+  </main>
+  <footer><a class="wordmark" href="/">তাশফিয়ার <span>শিল্পজগৎ</span><i>✳</i></a><p>ভালোবাসা দিয়ে আঁকা, আপনাদের জন্য।</p><a href="#gallery">আবার ঘুরে দেখুন ↑</a></footer>
+  <dialog id="lightbox" class="lightbox"><button class="lightbox-close" aria-label="বন্ধ করুন">×</button><button class="lightbox-prev" aria-label="আগের ছবি">‹</button><figure><img id="lightbox-image" alt=""><figcaption><div><h2 id="lightbox-title"></h2><p id="lightbox-description"></p></div><span id="lightbox-category" class="lightbox-category"></span></figcaption></figure><button class="lightbox-next" aria-label="পরের ছবি">›</button></dialog>
+</body>
+</html>
