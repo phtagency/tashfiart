@@ -44,11 +44,11 @@ npm start
 
 ## cPanel-এ deploy
 
-1. **Setup Node.js App**-এ Node.js 22 নির্বাচন করে Application Root `repositories/tashfiart` এবং startup file `server/index.js` দিন। Application Root হবে `/home/mobilefixerltd/repositories/tashfiart`—এটি cPanel Git checkout directory-এর সঙ্গেই মিলবে। Node app এখানে শুধু API চালাবে।
-2. Node.js App-এর environment-এ Supabase ও Cloudinary variables ছাড়াও `SERVE_STATIC=false` এবং `FRONTEND_ORIGINS=https://আপনার-frontend-domain` দিন। একাধিক frontend origin হলে comma দিয়ে আলাদা করুন; origin-এ scheme/port থাকবে, path থাকবে না। **Run NPM Install** চালান, তারপর app restart করুন।
+1. **Setup Node.js App**-এ Node.js 22 নির্বাচন করে Application Root `repositories/tashfiart` এবং startup file `server/index.js` দিন। Application Root হবে `~/repositories/tashfiart`, যা cPanel Git checkout directory-এর সঙ্গে মিলবে।
+2. Node.js App-এর environment-এ Supabase ও Cloudinary variables দিন। একই Node app থেকে full site চালালে `SERVE_STATIC=true` রাখুন (অথবা variable-টি বাদ দিন); আলাদা static frontend ব্যবহার করলে `SERVE_STATIC=false` দিন এবং `FRONTEND_ORIGINS=https://আপনার-frontend-domain` সেট করুন। একাধিক frontend origin হলে comma দিয়ে আলাদা করুন; origin-এ scheme/port থাকবে, path থাকবে না। একই origin-এর frontend/API-র জন্য `FRONTEND_ORIGINS` আবশ্যক নয়। **Run NPM Install** চালান, তারপর app restart করুন।
 3. Git Version Control-এ `main` branch pull করুন এবং **Deploy HEAD Commit** দিন। Code ইতিমধ্যে Application Root-এ checkout হওয়ায় `.cpanel.yml` শুধু Passenger restart trigger করে; app-এর `.env` বা `node_modules`-এ হাত দেয় না।
-4. এই repository-র `public/` ফোল্ডারের **ভেতরের ফাইল ও ফোল্ডারগুলো** (যেমন `index.html`, `admin.html`, `css/`, `js/`) আলাদা static website-এর document root-এ upload করুন। `.env` কখনো সেখানে দেবেন না। Upload করার পর সেই static copy-র `js/config.js` খুলে `window.TASHFI_API_BASE_URL`-কে cPanel Node app-এর Application URL-এ সেট করুন, যেমন `https://api.example.com` (শেষে `/` দেবেন না)। Frontend ও API আলাদা origin হলে `FRONTEND_ORIGINS`-এ frontend-এর exact origin দিন।
-5. Supabase schema ও admin user প্রস্তুত আছে নিশ্চিত করে static frontend URL এবং admin URL `/admin.html` পরীক্ষা করুন। Static frontend-এর ফাইল update করতে `public/` আবার upload করুন; backend update করতে Git Version Control থেকে deploy করুন।
+4. **আলাদা static frontend হলে:** `public/` ফোল্ডারের ভেতরের ফাইলগুলো (`index.html`, `admin.html`, `css/`, `js/`) static website-এর document root-এ upload করুন—`.env` দেবেন না। Static copy-র `js/config.js`-এ `window.TASHFI_API_BASE_URL`-কে Node app-এর Application URL দিন, শেষে `/` ছাড়া। Cross-origin হলে `FRONTEND_ORIGINS`-এ frontend-এর exact origin দিন।
+5. Supabase schema ও admin user প্রস্তুত আছে নিশ্চিত করে পরীক্ষা করুন। একই Node app থেকে full site চালালে `SERVE_STATIC=true` (অথবা variable বাদ) রাখুন; আলাদা static upload লাগবে না, Application URL-এ gallery `/` এবং admin `/admin.html` খুলবে। আলাদা frontend হলে static URL ও `/admin.html` খুলে পরীক্ষা করুন; frontend বদলালে `public/` আবার upload এবং backend বদলালে Git থেকে deploy করুন।
 
 ## বিদ্যমান local data
 

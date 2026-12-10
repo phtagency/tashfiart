@@ -70,7 +70,8 @@ if (process.env.SERVE_STATIC !== 'false') {
 app.use((req, res, next) => {
   const origin = req.get('Origin');
   if (!origin) return next();
-  if (!allowedOrigins.has(origin)) {
+  const requestOrigin = `${req.protocol}://${req.get('host')}`;
+  if (!allowedOrigins.has(origin) && origin !== requestOrigin) {
     return res.status(403).json({ error: 'এই উৎস থেকে API ব্যবহারের অনুমতি নেই।' });
   }
 

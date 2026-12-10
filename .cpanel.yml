@@ -1,5 +1,4 @@
 ---
 deployment:
   tasks:
-    - /bin/mkdir -p /home/mobilefixerltd/repositories/tashfiart/tmp
-    - /usr/bin/touch /home/mobilefixerltd/repositories/tashfiart/tmp/restart.txt
+    - /bin/bash -lc 'mkdir -p "$HOME/repositories/tashfiart/tmp" && touch "$HOME/repositories/tashfiart/tmp/restart.txt"'
