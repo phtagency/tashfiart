@@ -44,9 +44,9 @@ npm start
 
 ## cPanel-এ deploy
 
-1. **Setup Node.js App**-এ Node.js 22 নির্বাচন করে Application Root `tashfiart` এবং startup file `server/index.js` দিন। Application Root হবে `/home/mobilefixerltd/tashfiart`; `.cpanel.yml` এই নির্দিষ্ট directory-তেই Git repository-এর ফাইল deploy করে। অন্য cPanel account বা application root হলে `.cpanel.yml`-এর destination path বদলান।
+1. **Setup Node.js App**-এ Node.js 22 নির্বাচন করে Application Root `repositories/tashfiart` এবং startup file `server/index.js` দিন। Application Root হবে `/home/mobilefixerltd/repositories/tashfiart`—এটি cPanel Git checkout directory-এর সঙ্গেই মিলবে।
 2. Node.js App-এর environment variables-এ `.env.example`-এর সব Supabase ও Cloudinary মান যোগ করুন। **Run NPM Install** চালান, তারপর app restart করুন।
-3. Git Version Control-এ `main` branch pull করুন এবং **Deploy HEAD Commit** দিন। `.cpanel.yml` deploy থেকে `.env`, `.env.*` ও `node_modules` বাদ রাখে; server-এর `.env` অক্ষত থাকবে।
+3. Git Version Control-এ `main` branch pull করুন এবং **Deploy HEAD Commit** দিন। Code ইতিমধ্যে Application Root-এ checkout হওয়ায় `.cpanel.yml` শুধু Passenger restart trigger করে; app-এর `.env` বা `node_modules`-এ হাত দেয় না।
 4. cPanel-এর Node.js App interface থেকে নির্ধারিত app URL-এ `/` ও `/admin.html` যাচাই করুন।
 
 ## বিদ্যমান local data
