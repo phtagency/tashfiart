@@ -12,6 +12,17 @@ const { supabase, adminEmail } = require('./db');
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const publicKey = process.env.SUPABASE_ANON_KEY;
+const allowedOrigins = new Set((process.env.FRONTEND_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+  .map((origin) => {
+    try {
+      return new URL(origin).origin;
+    } catch {
+      throw new Error(`Invalid frontend origin in FRONTEND_ORIGINS: ${origin}`);
+    }
+  }));
 const cloudinaryConfig = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'CLOUDINARY_UPLOAD_PRESET'];
 const missingCloudinary = cloudinaryConfig.filter((name) => !process.env[name]);
 if (missingCloudinary.length) {
@@ -53,7 +64,26 @@ app.use(helmet({
   }
 }));
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.resolve(__dirname, '../public')));
+if (process.env.SERVE_STATIC !== 'false') {
+  app.use(express.static(path.resolve(__dirname, '../public')));
+}
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  if (!origin) return next();
+  if (!allowedOrigins.has(origin)) {
+    return res.status(403).json({ error: 'এই উৎস থেকে API ব্যবহারের অনুমতি নেই।' });
+  }
+
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+    return res.status(204).end();
+  }
+  next();
+});
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

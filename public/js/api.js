@@ -1,4 +1,6 @@
 (() => {
+  const apiBaseUrl = String(window.TASHFI_API_BASE_URL || '').replace(/\/+$/, '');
+  const apiUrl = (path) => `${apiBaseUrl}${path}`;
   const storedId = localStorage.getItem('tashfiart-visitor');
   const visitorId = storedId || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
   localStorage.setItem('tashfiart-visitor', visitorId);
@@ -16,7 +18,7 @@
     return data;
   }
   async function uploadImage(file) {
-    const config = await request('/api/admin/cloudinary-signature', { method: 'POST' });
+    const config = await request(apiUrl('/api/admin/cloudinary-signature'), { method: 'POST' });
     const body = new FormData();
     body.append('file', file);
     body.append('api_key', config.api_key);
@@ -35,15 +37,15 @@
   }
   window.TashfiAPI = {
     visitorId,
-    get artworks() { return request(`/api/artworks?visitorId=${encodeURIComponent(visitorId)}`); },
-    get profile() { return request('/api/profile'); },
-    login: (credentials) => request('/api/admin/login', { method: 'POST', body: JSON.stringify(credentials) }),
+    get artworks() { return request(apiUrl(`/api/artworks?visitorId=${encodeURIComponent(visitorId)}`)); },
+    get profile() { return request(apiUrl('/api/profile')); },
+    login: (credentials) => request(apiUrl('/api/admin/login'), { method: 'POST', body: JSON.stringify(credentials) }),
     uploadImage,
-    adminArtworks: () => request('/api/admin/artworks'),
-    saveArtwork: (id, body) => request(id ? `/api/admin/artworks/${id}` : '/api/admin/artworks', { method: id ? 'PUT' : 'POST', body }),
-    deleteArtwork: (id) => request(`/api/admin/artworks/${id}`, { method: 'DELETE' }),
-    saveProfile: (profile) => request('/api/admin/profile', { method: 'PUT', body: JSON.stringify(profile) }),
-    react: (id) => request(`/api/artworks/${id}/reactions`, { method: 'POST', body: JSON.stringify({ visitorId }) }),
+    adminArtworks: () => request(apiUrl('/api/admin/artworks')),
+    saveArtwork: (id, body) => request(apiUrl(id ? `/api/admin/artworks/${id}` : '/api/admin/artworks'), { method: id ? 'PUT' : 'POST', body }),
+    deleteArtwork: (id) => request(apiUrl(`/api/admin/artworks/${id}`), { method: 'DELETE' }),
+    saveProfile: (profile) => request(apiUrl('/api/admin/profile'), { method: 'PUT', body: JSON.stringify(profile) }),
+    react: (id) => request(apiUrl(`/api/artworks/${id}/reactions`), { method: 'POST', body: JSON.stringify({ visitorId }) }),
     setToken: (token) => localStorage.setItem(tokenKey, token),
     clearToken: () => localStorage.removeItem(tokenKey),
     hasToken: () => Boolean(localStorage.getItem(tokenKey))
