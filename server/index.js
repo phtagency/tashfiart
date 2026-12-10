@@ -1,126 +1,361 @@
+require('dotenv').config();
+
 const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const jwt = require('jsonwebtoken');
 const multer = require('multer');
-const crypto = require('node:crypto');
-const fs = require('node:fs');
+const cloudinary = require('cloudinary').v2;
+const { createClient } = require('@supabase/supabase-js');
 const path = require('node:path');
-const { db, dataDir } = require('./db');
+const { supabase, adminEmail } = require('./db');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const ADMIN_USERNAME = process.env.ADMIN_USERNAME;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!ADMIN_USERNAME || !ADMIN_PASSWORD || !JWT_SECRET || JWT_SECRET.length < 32) {
-  console.error('Set ADMIN_USERNAME, ADMIN_PASSWORD, and a JWT_SECRET of at least 32 characters.');
-  process.exit(1);
+const publicKey = process.env.SUPABASE_ANON_KEY;
+const cloudinaryConfig = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'CLOUDINARY_UPLOAD_PRESET'];
+const missingCloudinary = cloudinaryConfig.filter((name) => !process.env[name]);
+if (missingCloudinary.length) {
+  throw new Error(`Missing required environment variables: ${missingCloudinary.join(', ')}`);
 }
 
-const uploadsDir = path.join(dataDir, 'uploads');
-fs.mkdirSync(uploadsDir, { recursive: true });
-app.disable('x-powered-by');
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-origin' } }));
-app.use(express.json({ limit: '1mb' }));
-app.use('/uploads', express.static(uploadsDir, { maxAge: '1d', immutable: false }));
-app.use(express.static(path.resolve('public')));
-
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false, message: { error: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।' } });
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadsDir),
-  filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+  secure: true
 });
+
+const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const allowedFormats = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+const cloudinaryFolder = 'tashfiart/artworks';
+const maxImageSize = 8 * 1024 * 1024;
 const upload = multer({
-  storage,
-  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
-  fileFilter: (_req, file, cb) => {
-    const allowed = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
-    if (!allowed[file.mimetype]) return cb(new Error('শুধু JPG, PNG, WEBP বা GIF ছবি আপলোড করুন।'));
-    file.safeExtension = allowed[file.mimetype];
-    cb(null, true);
+  storage: multer.memoryStorage(),
+  limits: { fileSize: maxImageSize, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    if (!allowedTypes.has(file.mimetype)) {
+      return callback(Object.assign(new Error('শুধু JPG, PNG, WEBP বা GIF ছবি আপলোড করুন।'), { status: 400 }));
+    }
+    callback(null, true);
   }
 });
-function adminOnly(req, res, next) {
-  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-  try {
-    if (!token) throw new Error('missing token');
-    req.admin = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-    next();
-  } catch {
-    res.status(401).json({ error: 'সেশন শেষ হয়েছে। আবার লগইন করুন।' });
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      'img-src': ["'self'", 'data:', 'https:'],
+      'connect-src': ["'self'", 'https://api.cloudinary.com']
+    }
   }
-}
-function text(value, max) { return typeof value === 'string' ? value.trim().slice(0, max) : ''; }
-function artworkRow(row, visitorId = '') {
-  return { ...row, likes: db.prepare('SELECT COUNT(*) AS count FROM reactions WHERE artwork_id = ?').get(row.id).count,
-    liked: visitorId ? Boolean(db.prepare('SELECT 1 FROM reactions WHERE artwork_id = ? AND visitor_id = ?').get(row.id, visitorId)) : false };
+}));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.static(path.resolve(__dirname, '../public')));
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।' }
+});
+
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 }
 
-app.get('/api/artworks', (req, res) => {
-  const visitorId = typeof req.query.visitorId === 'string' && /^[a-f0-9-]{16,64}$/i.test(req.query.visitorId) ? req.query.visitorId : '';
-  const rows = db.prepare('SELECT * FROM artworks ORDER BY datetime(created_at) DESC, id DESC').all();
-  res.json(rows.map((row) => artworkRow(row, visitorId)));
+function text(value, max) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function databaseResult(result) {
+  if (result.error) throw result.error;
+  return result.data;
+}
+
+function artworkRow(row, likedIds = new Set()) {
+  const { reactions = [], ...artwork } = row;
+  return {
+    ...artwork,
+    likes: Number(reactions[0]?.count || 0),
+    liked: likedIds.has(row.id)
+  };
+}
+
+async function getArtworks(visitorId = '') {
+  const rows = databaseResult(await supabase
+    .from('artworks')
+    .select('*, reactions(count)')
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false }));
+  let likedIds = new Set();
+  if (visitorId && rows.length) {
+    const reactions = databaseResult(await supabase
+      .from('reactions')
+      .select('artwork_id')
+      .eq('visitor_id', visitorId)
+      .in('artwork_id', rows.map((row) => row.id)));
+    likedIds = new Set(reactions.map((reaction) => reaction.artwork_id));
+  }
+  return rows.map((row) => artworkRow(row, likedIds));
+}
+
+async function getArtwork(id) {
+  const row = databaseResult(await supabase
+    .from('artworks')
+    .select('*, reactions(count)')
+    .eq('id', id)
+    .single());
+  return artworkRow(row);
+}
+
+function uploadImage(buffer) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: cloudinaryFolder, upload_preset: process.env.CLOUDINARY_UPLOAD_PRESET, resource_type: 'image' },
+      (error, result) => {
+        if (error) {
+          console.error('Cloudinary upload failed:', error);
+          return reject(Object.assign(new Error('ছবি আপলোড করা যায়নি।'), { status: 502 }));
+        }
+        resolve({ image_url: result.secure_url, image_public_id: result.public_id });
+      }
+    );
+    stream.end(buffer);
+  });
+}
+
+async function deleteCloudinaryImage(publicId) {
+  if (!publicId) return;
+  try {
+    const result = await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
+    if (result.result !== 'ok' && result.result !== 'not found') {
+      console.error(`Cloudinary cleanup was not confirmed for ${publicId}: ${result.result}`);
+    }
+  } catch (error) {
+    console.error(`Cloudinary cleanup failed for ${publicId}:`, error);
+  }
+}
+
+async function resolveImage(file, imageUrlValue, imagePublicIdValue) {
+  if (file) return uploadImage(file.buffer);
+
+  const imageUrl = text(imageUrlValue, 1000);
+  const publicId = text(imagePublicIdValue, 255);
+  if (!publicId) {
+    if (!/^https:\/\//i.test(imageUrl)) {
+      throw Object.assign(new Error('শিরোনাম ও একটি HTTPS ছবি আবশ্যক।'), { status: 400 });
+    }
+    return { image_url: imageUrl, image_public_id: null };
+  }
+
+  if (!publicId.startsWith(`${cloudinaryFolder}/`) || !/^https:\/\//i.test(imageUrl)) {
+    throw Object.assign(new Error('ছবির তথ্য সঠিক নয়।'), { status: 400 });
+  }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(imageUrl);
+  } catch {
+    throw Object.assign(new Error('ছবির তথ্য সঠিক নয়।'), { status: 400 });
+  }
+  if (!parsedUrl.hostname.endsWith('.cloudinary.com')) {
+    throw Object.assign(new Error('ছবির তথ্য সঠিক নয়।'), { status: 400 });
+  }
+  let resource;
+  try {
+    resource = await cloudinary.api.resource(publicId, { resource_type: 'image' });
+  } catch (error) {
+    console.error('Cloudinary image verification failed:', error);
+    const status = error.http_code === 404 ? 400 : 502;
+    throw Object.assign(new Error('Cloudinary ছবিটি যাচাই করা যায়নি।'), { status });
+  }
+  if (resource.secure_url !== imageUrl || resource.bytes > maxImageSize || !allowedFormats.has(resource.format)) {
+    await deleteCloudinaryImage(publicId);
+    throw Object.assign(new Error('ছবির ধরন বা আকার গ্রহণযোগ্য নয়।'), { status: 400 });
+  }
+  return { image_url: resource.secure_url, image_public_id: resource.public_id };
+}
+
+const adminOnly = asyncRoute(async (req, res, next) => {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  if (!token) return res.status(401).json({ error: 'সেশন শেষ হয়েছে। আবার লগইন করুন।' });
+
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error) {
+    if (error.status === 401 || error.status === 403) {
+      return res.status(401).json({ error: 'সেশন শেষ হয়েছে। আবার লগইন করুন।' });
+    }
+    throw error;
+  }
+  if (data.user?.email?.trim().toLowerCase() !== adminEmail) {
+    return res.status(403).json({ error: 'এই প্যানেল ব্যবহারের অনুমতি নেই।' });
+  }
+  req.admin = data.user;
+  next();
 });
-app.get('/api/profile', (_req, res) => res.json(db.prepare('SELECT name, bio, location FROM profile WHERE id = 1').get()));
-app.post('/api/artworks/:id/reactions', (req, res) => {
+
+app.get('/api/artworks', asyncRoute(async (req, res) => {
+  const visitorId = typeof req.query.visitorId === 'string' && /^[a-f0-9-]{16,64}$/i.test(req.query.visitorId)
+    ? req.query.visitorId
+    : '';
+  res.json(await getArtworks(visitorId));
+}));
+
+app.get('/api/profile', asyncRoute(async (_req, res) => {
+  const profile = databaseResult(await supabase
+    .from('profile')
+    .select('name, bio, location')
+    .eq('id', 1)
+    .single());
+  res.json(profile);
+}));
+
+app.post('/api/artworks/:id/reactions', asyncRoute(async (req, res) => {
   const id = Number(req.params.id);
-  const visitorId = typeof req.body?.visitorId === 'string' && /^[a-f0-9-]{16,64}$/i.test(req.body.visitorId) ? req.body.visitorId : '';
-  if (!Number.isSafeInteger(id) || !visitorId) return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
-  if (!db.prepare('SELECT id FROM artworks WHERE id = ?').get(id)) return res.status(404).json({ error: 'কাজটি পাওয়া যায়নি।' });
-  const exists = db.prepare('SELECT 1 FROM reactions WHERE artwork_id = ? AND visitor_id = ?').get(id, visitorId);
-  if (exists) db.prepare('DELETE FROM reactions WHERE artwork_id = ? AND visitor_id = ?').run(id, visitorId);
-  else db.prepare('INSERT INTO reactions (artwork_id, visitor_id) VALUES (?, ?)').run(id, visitorId);
-  res.json({ liked: !exists, likes: db.prepare('SELECT COUNT(*) AS count FROM reactions WHERE artwork_id = ?').get(id).count });
-});
-app.post('/api/admin/login', loginLimiter, (req, res) => {
-  const username = text(req.body?.username, 100);
+  const visitorId = typeof req.body?.visitorId === 'string' && /^[a-f0-9-]{16,64}$/i.test(req.body.visitorId)
+    ? req.body.visitorId
+    : '';
+  if (!Number.isSafeInteger(id) || id < 1 || !visitorId) {
+    return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  }
+  const artwork = await supabase.from('artworks').select('id').eq('id', id).maybeSingle();
+  if (artwork.error) throw artwork.error;
+  if (!artwork.data) return res.status(404).json({ error: 'কাজটি পাওয়া যায়নি।' });
+
+  const existing = await supabase.from('reactions').select('artwork_id').eq('artwork_id', id).eq('visitor_id', visitorId).maybeSingle();
+  if (existing.error) throw existing.error;
+  if (existing.data) {
+    databaseResult(await supabase.from('reactions').delete().eq('artwork_id', id).eq('visitor_id', visitorId));
+  } else {
+    databaseResult(await supabase.from('reactions').insert({ artwork_id: id, visitor_id: visitorId }));
+  }
+  const count = await supabase.from('reactions').select('artwork_id', { count: 'exact', head: true }).eq('artwork_id', id);
+  if (count.error) throw count.error;
+  res.json({ liked: !existing.data, likes: count.count });
+}));
+
+app.post('/api/admin/login', loginLimiter, asyncRoute(async (req, res) => {
+  const email = text(req.body?.email, 320).toLowerCase();
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  const userOk = crypto.timingSafeEqual(Buffer.from(username.padEnd(256).slice(0, 256)), Buffer.from(ADMIN_USERNAME.padEnd(256).slice(0, 256)));
-  const passOk = crypto.timingSafeEqual(Buffer.from(password.padEnd(256).slice(0, 256)), Buffer.from(ADMIN_PASSWORD.padEnd(256).slice(0, 256))) && password.length === ADMIN_PASSWORD.length;
-  if (!userOk || !passOk) return res.status(401).json({ error: 'ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়।' });
-  const token = jwt.sign({ role: 'admin' }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '8h' });
-  res.json({ token });
+  if (!email || !password) return res.status(400).json({ error: 'ইমেইল ও পাসওয়ার্ড দিন।' });
+  const authClient = createClient(process.env.SUPABASE_URL, publicKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+  const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+  if (error) {
+    if (error.status === 400 || error.status === 401) {
+      return res.status(401).json({ error: 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।' });
+    }
+    throw error;
+  }
+  if (data.user?.email?.trim().toLowerCase() !== adminEmail) {
+    return res.status(403).json({ error: 'এই প্যানেল ব্যবহারের অনুমতি নেই।' });
+  }
+  if (!data.session) return res.status(401).json({ error: 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।' });
+  res.json({ token: data.session.access_token });
+}));
+
+app.post('/api/admin/cloudinary-signature', adminOnly, (_req, res) => {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const params = {
+    timestamp,
+    folder: cloudinaryFolder,
+    public_id_prefix: cloudinaryFolder,
+    upload_preset: process.env.CLOUDINARY_UPLOAD_PRESET
+  };
+  res.json({
+    ...params,
+    signature: cloudinary.utils.api_sign_request(params, process.env.CLOUDINARY_API_SECRET),
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY
+  });
 });
-app.get('/api/admin/artworks', adminOnly, (_req, res) => {
-  res.json(db.prepare('SELECT * FROM artworks ORDER BY datetime(created_at) DESC, id DESC').all().map((row) => artworkRow(row)));
-});
-app.post('/api/admin/artworks', adminOnly, upload.single('image'), (req, res) => {
-  const { title, description, category } = req.body;
-  const imageUrl = req.file ? `/uploads/${req.file.filename}` : text(req.body.image_url, 1000);
-  if (!text(title, 120) || !imageUrl || (!req.file && !/^https:\/\//i.test(imageUrl))) return res.status(400).json({ error: 'শিরোনাম ও একটি ছবি আবশ্যক।' });
-  const result = db.prepare('INSERT INTO artworks (title, description, category, image_url) VALUES (?, ?, ?, ?)').run(text(title, 120), text(description, 1000), text(category, 40) || 'অন্যান্য', imageUrl);
-  res.status(201).json(artworkRow(db.prepare('SELECT * FROM artworks WHERE id = ?').get(result.lastInsertRowid)));
-});
-app.put('/api/admin/artworks/:id', adminOnly, upload.single('image'), (req, res) => {
+
+app.get('/api/admin/artworks', adminOnly, asyncRoute(async (_req, res) => {
+  res.json(await getArtworks());
+}));
+
+app.post('/api/admin/artworks', adminOnly, upload.single('image'), asyncRoute(async (req, res) => {
+  const title = text(req.body.title, 120);
+  if (!title) return res.status(400).json({ error: 'শিরোনাম ও একটি ছবি আবশ্যক।' });
+  const image = await resolveImage(req.file, req.body.image_url, req.body.image_public_id);
+  const result = await supabase.from('artworks').insert({
+    title,
+    description: text(req.body.description, 1000),
+    category: text(req.body.category, 40) || 'অন্যান্য',
+    ...image
+  }).select('id').single();
+  if (result.error) {
+    if (image.image_public_id) await deleteCloudinaryImage(image.image_public_id);
+    throw result.error;
+  }
+  res.status(201).json(await getArtwork(result.data.id));
+}));
+
+app.put('/api/admin/artworks/:id', adminOnly, upload.single('image'), asyncRoute(async (req, res) => {
   const id = Number(req.params.id);
-  const existing = db.prepare('SELECT * FROM artworks WHERE id = ?').get(id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  const existingResult = await supabase.from('artworks').select('*').eq('id', id).maybeSingle();
+  if (existingResult.error) throw existingResult.error;
+  const existing = existingResult.data;
   if (!existing) return res.status(404).json({ error: 'কাজটি পাওয়া যায়নি।' });
   const title = text(req.body.title, 120);
   if (!title) return res.status(400).json({ error: 'শিরোনাম আবশ্যক।' });
-  const imageUrl = req.file ? `/uploads/${req.file.filename}` : text(req.body.image_url, 1000) || existing.image_url;
-  db.prepare('UPDATE artworks SET title = ?, description = ?, category = ?, image_url = ? WHERE id = ?')
-    .run(title, text(req.body.description, 1000), text(req.body.category, 40) || 'অন্যান্য', imageUrl, id);
-  res.json(artworkRow(db.prepare('SELECT * FROM artworks WHERE id = ?').get(id)));
-});
-app.delete('/api/admin/artworks/:id', adminOnly, (req, res) => {
+
+  const imageChanged = Boolean(req.file || req.body.image_public_id || req.body.image_url);
+  const image = imageChanged
+    ? await resolveImage(req.file, req.body.image_url, req.body.image_public_id)
+    : { image_url: existing.image_url, image_public_id: existing.image_public_id };
+  const update = await supabase.from('artworks').update({
+    title,
+    description: text(req.body.description, 1000),
+    category: text(req.body.category, 40) || 'অন্যান্য',
+    ...image
+  }).eq('id', id);
+  if (update.error) {
+    if (image.image_public_id !== existing.image_public_id) await deleteCloudinaryImage(image.image_public_id);
+    throw update.error;
+  }
+  if (image.image_public_id !== existing.image_public_id) {
+    await deleteCloudinaryImage(existing.image_public_id);
+  }
+  res.json(await getArtwork(id));
+}));
+
+app.delete('/api/admin/artworks/:id', adminOnly, asyncRoute(async (req, res) => {
   const id = Number(req.params.id);
-  const item = db.prepare('SELECT image_url FROM artworks WHERE id = ?').get(id);
-  if (!item) return res.status(404).json({ error: 'কাজটি পাওয়া যায়নি।' });
-  db.prepare('DELETE FROM artworks WHERE id = ?').run(id);
-  if (item.image_url.startsWith('/uploads/')) fs.promises.unlink(path.join(uploadsDir, path.basename(item.image_url))).catch(() => {});
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  const existing = await supabase.from('artworks').select('image_public_id').eq('id', id).maybeSingle();
+  if (existing.error) throw existing.error;
+  if (!existing.data) return res.status(404).json({ error: 'কাজটি পাওয়া যায়নি।' });
+  const deleted = await supabase.from('artworks').delete().eq('id', id);
+  if (deleted.error) throw deleted.error;
+  await deleteCloudinaryImage(existing.data.image_public_id);
   res.status(204).end();
-});
-app.put('/api/admin/profile', adminOnly, (req, res) => {
+}));
+
+app.put('/api/admin/profile', adminOnly, asyncRoute(async (req, res) => {
   const name = text(req.body?.name, 100);
   const bio = text(req.body?.bio, 1000);
   if (!name || !bio) return res.status(400).json({ error: 'নাম ও পরিচিতি পূরণ করুন।' });
   const profile = { name, bio, location: text(req.body?.location, 100) };
-  db.prepare('UPDATE profile SET name = ?, bio = ?, location = ? WHERE id = 1').run(profile.name, profile.bio, profile.location);
-  res.json(profile);
-});
+  const result = await supabase.from('profile').update(profile).eq('id', 1).select('name, bio, location').single();
+  res.json(databaseResult(result));
+}));
+
 app.use((err, _req, res, _next) => {
-  const status = err instanceof multer.MulterError ? 400 : 400;
-  res.status(status).json({ error: err.message || 'অনুরোধটি সম্পন্ন করা যায়নি।' });
+  const status = err instanceof multer.MulterError ? 400 : err.status || 500;
+  if (status >= 500) console.error('Request failed:', err);
+  res.status(status).json({
+    error: status >= 500 ? 'অনুরোধটি সম্পন্ন করা যায়নি। পরে আবার চেষ্টা করুন।' : err.message || 'অনুরোধটি সম্পন্ন করা যায়নি।'
+  });
 });
-app.listen(PORT, () => console.log(`তাশফিয়ার গ্যালারি চলছে: http://localhost:${PORT}`));
+
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`তাশফিয়ার গ্যালারি চলছে: http://localhost:${PORT}`));
+}
+
+module.exports = app;

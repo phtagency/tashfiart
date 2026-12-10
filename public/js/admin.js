@@ -29,7 +29,7 @@
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const errorEl = document.querySelector('#login-error'); errorEl.textContent = '';
-    try { const result = await TashfiAPI.login({ username: loginForm.elements.username.value, password: loginForm.elements.password.value }); TashfiAPI.setToken(result.token); loginForm.reset(); showDashboard(); }
+    try { const result = await TashfiAPI.login({ email: loginForm.elements.email.value, password: loginForm.elements.password.value }); TashfiAPI.setToken(result.token); loginForm.reset(); showDashboard(); }
     catch (error) { errorEl.textContent = error.message; }
   });
   document.querySelector('#logout-button').addEventListener('click', () => { TashfiAPI.clearToken(); dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); });
@@ -40,16 +40,28 @@
   artworkForm.elements.image.addEventListener('change', () => {
     const file = artworkForm.elements.image.files[0]; const wrap = document.querySelector('#image-preview-wrap');
     if (!file) { wrap.classList.add('hidden'); return; }
-    document.querySelector('#image-preview').src = URL.createObjectURL(file); wrap.classList.remove('hidden'); artworkForm.elements.image_url.value = '';
+    document.querySelector('#image-preview').src = URL.createObjectURL(file); wrap.classList.remove('hidden');
+    artworkForm.elements.image_url.value = ''; artworkForm.elements.image_public_id.value = '';
   });
-  artworkForm.elements.image_url.addEventListener('input', () => { if (artworkForm.elements.image_url.value) artworkForm.elements.image.value = ''; });
+  artworkForm.elements.image_url.addEventListener('input', () => {
+    if (artworkForm.elements.image_url.value) {
+      artworkForm.elements.image.value = ''; artworkForm.elements.image_public_id.value = '';
+    }
+  });
   artworkForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const errorEl = document.querySelector('#artwork-error'); errorEl.textContent = '';
     const formData = new FormData(artworkForm);
     const id = formData.get('id');
-    if (!formData.get('image').size) formData.delete('image');
+    const imageFile = formData.get('image');
+    formData.delete('image');
     try {
+      if (imageFile.size) {
+        if (imageFile.size > 8 * 1024 * 1024) throw new Error('ছবির আকার সর্বোচ্চ ৮ এমবি হতে পারে।');
+        const image = await TashfiAPI.uploadImage(imageFile);
+        formData.set('image_url', image.image_url);
+        formData.set('image_public_id', image.image_public_id);
+      }
       await TashfiAPI.saveArtwork(id, formData);
       artworkForm.reset(); document.querySelector('#image-preview-wrap').classList.add('hidden');
       artworkForm.elements.id.value = ''; document.querySelector('#artwork-form-title').textContent = 'নতুন কাজ যোগ করুন';
@@ -69,7 +81,8 @@
       const item = artworks.find((art) => art.id === Number(edit.dataset.edit)); if (!item) return;
       artworkForm.elements.id.value = item.id; artworkForm.elements.title.value = item.title;
       artworkForm.elements.description.value = item.description || ''; artworkForm.elements.category.value = item.category || '';
-      artworkForm.elements.image_url.value = item.image_url.startsWith('/uploads/') ? '' : item.image_url;
+      artworkForm.elements.image_url.value = item.image_url;
+      artworkForm.elements.image_public_id.value = item.image_public_id || '';
       document.querySelector('#artwork-form-title').textContent = 'শিল্পকর্ম সম্পাদনা';
       document.querySelector('#save-artwork').innerHTML = 'পরিবর্তন সংরক্ষণ করুন <span>→</span>';
       document.querySelector('#cancel-edit').classList.remove('hidden'); artworkForm.scrollIntoView({ behavior: 'smooth' });
