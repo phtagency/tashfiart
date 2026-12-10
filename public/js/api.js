@@ -15,11 +15,30 @@
     if (!response.ok) throw new Error(data.error || 'অনুরোধটি সম্পন্ন করা যায়নি।');
     return data;
   }
+  async function uploadImage(file) {
+    const config = await request('/api/admin/cloudinary-signature', { method: 'POST' });
+    const body = new FormData();
+    body.append('file', file);
+    body.append('api_key', config.api_key);
+    body.append('timestamp', config.timestamp);
+    body.append('folder', config.folder);
+    body.append('public_id_prefix', config.public_id_prefix);
+    body.append('upload_preset', config.upload_preset);
+    body.append('signature', config.signature);
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloud_name)}/image/upload`, {
+      method: 'POST',
+      body
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error?.message || 'ছবি আপলোড করা যায়নি।');
+    return { image_url: result.secure_url, image_public_id: result.public_id };
+  }
   window.TashfiAPI = {
     visitorId,
     get artworks() { return request(`/api/artworks?visitorId=${encodeURIComponent(visitorId)}`); },
     get profile() { return request('/api/profile'); },
     login: (credentials) => request('/api/admin/login', { method: 'POST', body: JSON.stringify(credentials) }),
+    uploadImage,
     adminArtworks: () => request('/api/admin/artworks'),
     saveArtwork: (id, body) => request(id ? `/api/admin/artworks/${id}` : '/api/admin/artworks', { method: id ? 'PUT' : 'POST', body }),
     deleteArtwork: (id) => request(`/api/admin/artworks/${id}`, { method: 'DELETE' }),
