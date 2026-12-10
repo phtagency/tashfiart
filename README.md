@@ -42,6 +42,13 @@ npm start
 3. `main` branch deploy করুন। `vercel.json` API request-গুলো Express serverless function-এ পাঠায়; `public/` assets function bundle-এ অন্তর্ভুক্ত।
 4. Deploy শেষে `/` এবং `/admin.html` খুলে gallery ও admin login যাচাই করুন।
 
+## cPanel-এ deploy
+
+1. **Setup Node.js App**-এ Node.js 22 নির্বাচন করে Application Root `tashfiart` এবং startup file `server/index.js` দিন। Application Root হবে `/home/mobilefixerltd/tashfiart`; `.cpanel.yml` এই নির্দিষ্ট directory-তেই Git repository-এর ফাইল deploy করে। অন্য cPanel account বা application root হলে `.cpanel.yml`-এর destination path বদলান।
+2. Node.js App-এর environment variables-এ `.env.example`-এর সব Supabase ও Cloudinary মান যোগ করুন। **Run NPM Install** চালান, তারপর app restart করুন।
+3. Git Version Control-এ `main` branch pull করুন এবং **Deploy HEAD Commit** দিন। `.cpanel.yml` deploy থেকে `.env`, `.env.*` ও `node_modules` বাদ রাখে; server-এর `.env` অক্ষত থাকবে।
+4. cPanel-এর Node.js App interface থেকে নির্ধারিত app URL-এ `/` ও `/admin.html` যাচাই করুন।
+
 ## বিদ্যমান local data
 
 SQLite database ও uploaded images repository-তে ছিল না, তাই সেগুলো স্বয়ংক্রিয়ভাবে migrate হয় না। পুরনো `data/gallery.db` থেকে artworks/profile export করে schema-র columns অনুযায়ী Supabase-এ import করুন; local upload থাকলে Cloudinary-তে upload করে প্রতিটি artwork-এর `image_url` ও `image_public_id` সংরক্ষণ করুন। নতুন setup-এর জন্য schema নমুনা artwork দিয়ে শুরু হয়।

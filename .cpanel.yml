@@ -1,0 +1,5 @@
+---
+deployment:
+  tasks:
+    - /bin/mkdir -p /home/mobilefixerltd/tashfiart
+    - /usr/bin/rsync -a --exclude='.git/' --exclude='node_modules/' --exclude='.env' --exclude='.env.*' ./ /home/mobilefixerltd/tashfiart/
