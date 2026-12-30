@@ -79,7 +79,7 @@ app.use((req, res, next) => {
   res.setHeader('Vary', 'Origin');
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Access-Token');
     res.setHeader('Access-Control-Max-Age', '86400');
     return res.status(204).end();
   }
@@ -210,8 +210,13 @@ async function resolveImage(file, imageUrlValue, imagePublicIdValue) {
   return { image_url: resource.secure_url, image_public_id: resource.public_id };
 }
 
+function readAccessToken(req) {
+  const header = req.headers.authorization || req.headers['x-access-token'] || '';
+  return String(header).replace(/^Bearer\s+/i, '').trim();
+}
+
 const adminOnly = asyncRoute(async (req, res, next) => {
-  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  const token = readAccessToken(req);
   if (!token) return res.status(401).json({ error: 'সেশন শেষ হয়েছে। আবার লগইন করুন।' });
 
   const { data, error } = await supabase.auth.getUser(token);
