@@ -9,7 +9,10 @@
     const headers = new Headers(options.headers || {});
     if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
     const token = localStorage.getItem(tokenKey);
-    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+      headers.set('X-Access-Token', token);
+    }
     const response = await fetch(url, { ...options, headers });
     if (response.status === 401 && url.includes('/api/admin/')) localStorage.removeItem(tokenKey);
     if (response.status === 204) return null;
