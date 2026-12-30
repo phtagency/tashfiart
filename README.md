@@ -1,4 +1,4 @@
-# তাশফিয়ার আর্ট গ্যালারি
+# তাসফিয়ার আর্ট গ্যালারি
 
 বাংলা ভাষায় নির্মিত responsive art portfolio এবং একক-অ্যাডমিন গ্যালারি। HTML, CSS, vanilla JavaScript ও Express-এর সঙ্গে Supabase (Postgres/Auth) এবং Cloudinary ব্যবহার করা হয়েছে। Vercel-এ সার্ভার ও স্থির ফাইল deploy করা যায়; কোনো local database বা স্থায়ী disk storage লাগে না।
 

@@ -2,7 +2,7 @@
   "name": "tashfiart",
   "version": "1.0.0",
   "private": true,
-  "description": "তাশফিয়ার বাংলা আর্ট পোর্টফোলিও ও গ্যালারি",
+  "description": "তাসফিয়ার বাংলা আর্ট পোর্টফোলিও ও গ্যালারি",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js"
