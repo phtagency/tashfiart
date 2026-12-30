@@ -76,6 +76,7 @@ app.use((req, res, next) => {
   }
 
   res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Vary', 'Origin');
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -210,7 +211,41 @@ async function resolveImage(file, imageUrlValue, imagePublicIdValue) {
   return { image_url: resource.secure_url, image_public_id: resource.public_id };
 }
 
+const adminCookie = 'tashfiart_admin';
+
+function readCookie(req, name) {
+  const header = req.headers.cookie;
+  if (!header) return '';
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=');
+    if (index === -1) continue;
+    const key = part.slice(0, index).trim();
+    if (key !== name) continue;
+    try {
+      return decodeURIComponent(part.slice(index + 1).trim());
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function cookieFlags(req) {
+  const secure = req.secure || req.get('x-forwarded-proto') === 'https';
+  return `Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+}
+
+function setAdminCookie(req, res, token) {
+  res.append('Set-Cookie', `${adminCookie}=${encodeURIComponent(token)}; ${cookieFlags(req)}; Max-Age=3600`);
+}
+
+function clearAdminCookie(req, res) {
+  res.append('Set-Cookie', `${adminCookie}=; ${cookieFlags(req)}; Max-Age=0`);
+}
+
 function readAccessToken(req) {
+  const cookieToken = readCookie(req, adminCookie);
+  if (cookieToken) return cookieToken;
   const header = req.headers.authorization || req.headers['x-access-token'] || '';
   return String(header).replace(/^Bearer\s+/i, '').trim();
 }
@@ -291,8 +326,18 @@ app.post('/api/admin/login', loginLimiter, asyncRoute(async (req, res) => {
     return res.status(403).json({ error: 'এই প্যানেল ব্যবহারের অনুমতি নেই।' });
   }
   if (!data.session) return res.status(401).json({ error: 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।' });
+  setAdminCookie(req, res, data.session.access_token);
   res.json({ token: data.session.access_token });
 }));
+
+app.post('/api/admin/logout', (req, res) => {
+  clearAdminCookie(req, res);
+  res.status(204).end();
+});
+
+app.get('/api/admin/session', adminOnly, (_req, res) => {
+  res.json({ ok: true });
+});
 
 app.post('/api/admin/cloudinary-signature', adminOnly, (_req, res) => {
   const timestamp = Math.floor(Date.now() / 1000);

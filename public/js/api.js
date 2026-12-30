@@ -13,7 +13,7 @@
       headers.set('Authorization', `Bearer ${token}`);
       headers.set('X-Access-Token', token);
     }
-    const response = await fetch(url, { ...options, headers });
+    const response = await fetch(url, { ...options, headers, credentials: 'include' });
     if (response.status === 401 && url.includes('/api/admin/')) localStorage.removeItem(tokenKey);
     if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
@@ -43,6 +43,11 @@
     get artworks() { return request(apiUrl(`/api/artworks?visitorId=${encodeURIComponent(visitorId)}`)); },
     get profile() { return request(apiUrl('/api/profile')); },
     login: (credentials) => request(apiUrl('/api/admin/login'), { method: 'POST', body: JSON.stringify(credentials) }),
+    session: () => request(apiUrl('/api/admin/session')),
+    logout: async () => {
+      try { await request(apiUrl('/api/admin/logout'), { method: 'POST' }); }
+      finally { localStorage.removeItem(tokenKey); }
+    },
     uploadImage,
     adminArtworks: () => request(apiUrl('/api/admin/artworks')),
     saveArtwork: (id, body) => request(apiUrl(id ? `/api/admin/artworks/${id}` : '/api/admin/artworks'), { method: id ? 'PUT' : 'POST', body }),

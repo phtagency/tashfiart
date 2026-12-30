@@ -32,7 +32,7 @@
     try { const result = await TashfiAPI.login({ email: loginForm.elements.email.value, password: loginForm.elements.password.value }); TashfiAPI.setToken(result.token); loginForm.reset(); showDashboard(); }
     catch (error) { errorEl.textContent = error.message; }
   });
-  document.querySelector('#logout-button').addEventListener('click', () => { TashfiAPI.clearToken(); dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); });
+  document.querySelector('#logout-button').addEventListener('click', async () => { await TashfiAPI.logout(); dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); });
   document.querySelectorAll('.admin-tab').forEach((button) => button.addEventListener('click', () => {
     document.querySelectorAll('.admin-tab').forEach((tab) => tab.classList.toggle('active', tab === button));
     document.querySelectorAll('.admin-panel').forEach((panel) => panel.classList.toggle('hidden', panel.id !== button.dataset.panel));
@@ -103,5 +103,5 @@
       notify('পরিচিতি সংরক্ষণ হয়েছে।');
     } catch (error) { errorEl.textContent = error.message; }
   });
-  if (TashfiAPI.hasToken()) showDashboard();
+  TashfiAPI.session().then(showDashboard).catch(() => { TashfiAPI.clearToken(); });
 })();
