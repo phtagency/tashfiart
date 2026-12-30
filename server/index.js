@@ -386,7 +386,7 @@ app.use((err, _req, res, _next) => {
 });
 
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`তাশফিয়ার গ্যালারি চলছে: http://localhost:${PORT}`));
+  app.listen(PORT, () => console.log(`তাসফিয়ার গ্যালারি চলছে: http://localhost:${PORT}`));
 }
 
 module.exports = app;

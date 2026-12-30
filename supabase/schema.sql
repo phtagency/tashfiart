@@ -34,11 +34,15 @@ grant usage, select on all sequences in schema public to service_role;
 insert into public.profile (id, name, bio, location)
 values (
   1,
-  'তাশফিয়া',
+  'তাসফিয়া',
   'রং, রেখা আর গল্পে সাজানো আমার ছোট্ট শিল্পজগতে স্বাগতম। প্রতিটি ছবির পেছনে আছে অনুভূতির একটি নিজস্ব গল্প।',
   'বাংলাদেশ'
 )
 on conflict (id) do nothing;
+
+update public.profile
+set name = 'তাসফিয়া'
+where id = 1 and name = 'তাশফিয়া';
 
 insert into public.artworks (title, description, category, image_url)
 select seed.title, seed.description, seed.category, seed.image_url
